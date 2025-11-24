@@ -3,12 +3,13 @@
 **专业的 Web 访问日志分析与取证系统**
 
 LogSentinel 是一个全栈的网络安全日志分析平台，提供实时威胁检测、行为异常分析和安全可视化功能。专为安全分析师（SOC）设计，采用深色主题界面，支持高密度信息展示。
-<img width="2160" height="1187" alt="image" src="https://github.com/user-attachments/assets/dce57260-22c6-4a21-8e2e-a1f51b71fd2b" />
-<img width="2154" height="1146" alt="image" src="https://github.com/user-attachments/assets/fab4baef-e3cf-491f-a863-341bd31af5ef" />
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Next.js](https://img.shields.io/badge/next.js-14-black)
 ![TypeScript](https://img.shields.io/badge/typescript-5.0-blue.svg)
+<img width="2160" height="1187" alt="image" src="https://github.com/user-attachments/assets/dce57260-22c6-4a21-8e2e-a1f51b71fd2b" />
+<img width="2154" height="1146" alt="image" src="https://github.com/user-attachments/assets/fab4baef-e3cf-491f-a863-341bd31af5ef" />
+
 
 
 ## ✨ 核心特性
