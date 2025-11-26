@@ -31,6 +31,27 @@ class LogParser:
         r'^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) ([^"]*)" (\d+) (\S+) "([^"]*)" "([^"]*)"(?:\s+(.+))?$'
     )
     
+    # 更宽松的Common格式（支持引号内包含未转义引号的情况）
+    # 使用非贪婪匹配和更灵活的URL匹配
+    COMMON_PATTERN_LOOSE = re.compile(
+        r'^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+)\s+(.*?)\s+HTTP/[^"]*" (\d+) (\S+)$'
+    )
+    
+    # 更宽松的Combined格式
+    COMBINED_PATTERN_LOOSE = re.compile(
+        r'^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+)\s+(.*?)\s+HTTP/[^"]*" (\d+) (\S+) "([^"]*)" "([^"]*)"(?:\s+(.+))?$'
+    )
+    
+    # 最宽松的格式（用于处理引号内包含引号等异常情况）
+    # 使用更智能的方法：匹配到下一个空格+数字（状态码）为止
+    COMMON_PATTERN_FALLBACK = re.compile(
+        r'^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+)\s+(.*?)(?:\s+HTTP/[^\s"]*)?".*?\s+(\d+)\s+(\S+)$'
+    )
+    
+    COMBINED_PATTERN_FALLBACK = re.compile(
+        r'^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+)\s+(.*?)(?:\s+HTTP/[^\s"]*)?".*?\s+(\d+)\s+(\S+)\s+"([^"]*)"\s+"([^"]*)"(?:\s+(.+))?$'
+    )
+    
     # 常见的时间戳格式
     TIMESTAMP_FORMATS = [
         '%d/%b/%Y:%H:%M:%S %z',  # 25/Dec/2023:10:30:45 +0800
@@ -94,9 +115,106 @@ class LogParser:
         except ValueError:
             return None
     
+    def _parse_manual_fallback(self, line: str) -> Optional[dict]:
+        """
+        手动解析fallback方法，用于处理引号内包含未转义引号等极端情况
+        使用字符串操作而非正则表达式
+        """
+        try:
+            # 查找IP地址（第一个字段）
+            parts = line.split(None, 3)
+            if len(parts) < 4:
+                return None
+            
+            ip = parts[0]
+            
+            # 查找时间戳 [timestamp]
+            timestamp_start = line.find('[')
+            timestamp_end = line.find(']', timestamp_start)
+            if timestamp_start == -1 or timestamp_end == -1:
+                return None
+            timestamp_str = line[timestamp_start + 1:timestamp_end]
+            
+            # 查找请求部分 "METHOD URL ..."
+            request_start = line.find('"', timestamp_end)
+            if request_start == -1:
+                return None
+            
+            # 查找请求的结束（下一个引号或状态码前的空格）
+            # 先尝试找到状态码（数字）
+            status_match = re.search(r'\s+(\d{3})\s+', line[request_start:])
+            if not status_match:
+                return None
+            
+            # 提取请求字符串（从第一个引号到状态码前）
+            request_end_pos = request_start + status_match.start()
+            request_str = line[request_start + 1:request_end_pos].strip()
+            
+            # 解析请求字符串：METHOD URL [HTTP/version]
+            request_parts = request_str.split(None, 1)
+            if len(request_parts) < 1:
+                return None
+            method = request_parts[0]
+            url = request_parts[1] if len(request_parts) > 1 else ""
+            
+            # 移除URL末尾的HTTP版本
+            url = re.sub(r'\s+HTTP/[\d.]+$', '', url).strip()
+            
+            # 提取状态码和大小
+            status_match_full = re.search(r'\s+(\d{3})\s+(\S+)', line[request_end_pos:])
+            if not status_match_full:
+                return None
+            status = status_match_full.group(1)
+            size_str = status_match_full.group(2)
+            
+            # 尝试提取Referer和User-Agent（如果存在）
+            remaining = line[request_end_pos + status_match_full.end():].strip()
+            referer = None
+            user_agent = None
+            
+            # 查找Referer
+            referer_match = re.match(r'"([^"]*)"', remaining)
+            if referer_match:
+                referer = referer_match.group(1) if referer_match.group(1) != "-" else None
+                remaining = remaining[referer_match.end():].strip()
+                
+                # 查找User-Agent
+                user_agent_match = re.match(r'"([^"]*)"', remaining)
+                if user_agent_match:
+                    user_agent = user_agent_match.group(1) if user_agent_match.group(1) != "-" else None
+            
+            # 解析时间戳
+            timestamp = self.parse_timestamp(timestamp_str)
+            if timestamp is None:
+                return None
+            
+            # 解析状态码和大小
+            try:
+                status_code = int(status)
+            except ValueError:
+                return None
+            
+            response_size = self.parse_size(size_str)
+            
+            return {
+                "timestamp": timestamp,
+                "ip_address": ip,
+                "method": method,
+                "url": url,
+                "status_code": status_code,
+                "response_size": response_size,
+                "referer": referer,
+                "user_agent": user_agent,
+                "raw_log": line
+            }
+        except Exception as e:
+            logger.debug(f"手动解析失败: {e}, 行: {line[:100]}...")
+            return None
+    
     def parse_line(self, line: str) -> Optional[dict]:
         """
         解析单行日志
+        支持多种日志格式，从严格到宽松依次尝试
         
         Args:
             line: 日志行字符串
@@ -108,23 +226,75 @@ class LogParser:
         if not line:
             return None
         
+        # 尝试多种解析模式（从严格到宽松）
         match = None
+        is_combined = False
+        
+        # 首先尝试标准格式
         if self.log_format == "combined":
             match = self.COMBINED_PATTERN.match(line)
+            is_combined = True
+            if not match:
+                # 尝试宽松的Combined格式
+                match = self.COMBINED_PATTERN_LOOSE.match(line)
+                if not match:
+                    # 尝试最宽松的Fallback格式
+                    match = self.COMBINED_PATTERN_FALLBACK.match(line)
         else:
             match = self.COMMON_PATTERN.match(line)
+            if not match:
+                # 尝试宽松的Common格式
+                match = self.COMMON_PATTERN_LOOSE.match(line)
+                if not match:
+                    # 尝试最宽松的Fallback格式
+                    match = self.COMMON_PATTERN_FALLBACK.match(line)
         
+        # 如果标准格式都失败，尝试自动检测格式
         if not match:
-            logger.debug(f"无法匹配日志行: {line[:100]}...")
-            return None
+            # 尝试Combined格式（可能包含Referer和User-Agent）
+            match = self.COMBINED_PATTERN.match(line)
+            if match:
+                is_combined = True
+            else:
+                match = self.COMBINED_PATTERN_LOOSE.match(line)
+                if match:
+                    is_combined = True
+                else:
+                    match = self.COMBINED_PATTERN_FALLBACK.match(line)
+                    if match:
+                        is_combined = True
+                    else:
+                        # 最后尝试Common格式
+                        match = self.COMMON_PATTERN.match(line)
+                        if not match:
+                            match = self.COMMON_PATTERN_LOOSE.match(line)
+                        if not match:
+                            match = self.COMMON_PATTERN_FALLBACK.match(line)
+        
+        # 如果所有正则都失败，尝试手动解析
+        if not match:
+            return self._parse_manual_fallback(line)
         
         try:
-            if self.log_format == "combined":
-                groups = match.groups()
-                ip, timestamp_str, method, url, status, size_str, referer, user_agent = groups[:8]
-                # 忽略额外的字段（如末尾的 "-" 或其他内容）
+            groups = match.groups()
+            
+            if is_combined or (len(groups) >= 8):
+                # Combined格式：IP, timestamp, method, url, status, size, referer, user_agent, [extra]
+                if len(groups) >= 8:
+                    ip, timestamp_str, method, url, status, size_str, referer, user_agent = groups[:8]
+                else:
+                    # Fallback格式可能组数不同
+                    ip = groups[0] if len(groups) > 0 else ""
+                    timestamp_str = groups[1] if len(groups) > 1 else ""
+                    method = groups[2] if len(groups) > 2 else ""
+                    url = groups[3] if len(groups) > 3 else ""
+                    status = groups[4] if len(groups) > 4 else "0"
+                    size_str = groups[5] if len(groups) > 5 else "-"
+                    referer = groups[6] if len(groups) > 6 else "-"
+                    user_agent = groups[7] if len(groups) > 7 else "-"
             else:
-                ip, timestamp_str, method, url, status, size_str = match.groups()
+                # Common格式：IP, timestamp, method, url, status, size
+                ip, timestamp_str, method, url, status, size_str = groups[:6]
                 referer = None
                 user_agent = None
             
@@ -142,10 +312,20 @@ class LogParser:
             # 解析响应大小
             response_size = self.parse_size(size_str)
             
-            # 处理 URL（可能包含协议版本）
+            # 处理 URL（清理可能包含的协议版本和其他内容）
+            # 移除URL末尾可能存在的 "HTTP/1.1" 等
+            url = url.strip()
+            # 如果URL包含空格，只取第一部分（URL部分）
             url_parts = url.split()
             if len(url_parts) > 1:
-                url = url_parts[0]  # 只取 URL 部分，忽略协议版本
+                # 检查最后一部分是否是HTTP版本
+                if url_parts[-1].startswith('HTTP/'):
+                    url = ' '.join(url_parts[:-1])
+                else:
+                    url = url_parts[0]
+            
+            # 清理URL中的多余引号（如果存在）
+            url = url.strip('"')
             
             return {
                 "timestamp": timestamp,
@@ -154,8 +334,8 @@ class LogParser:
                 "url": url,
                 "status_code": status_code,
                 "response_size": response_size,
-                "referer": referer if referer != "-" else None,
-                "user_agent": user_agent if user_agent != "-" else None,
+                "referer": referer if referer and referer != "-" else None,
+                "user_agent": user_agent if user_agent and user_agent != "-" else None,
                 "raw_log": line
             }
         except Exception as e:
