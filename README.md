@@ -9,6 +9,11 @@ LogSentinel 是一个全栈的网络安全日志分析平台，提供实时威�
 ![Next.js](https://img.shields.io/badge/next.js-14-black)
 ![TypeScript](https://img.shields.io/badge/typescript-5.0-blue.svg)
 
+<img width="2160" height="1187" alt="image" src="https://github.com/user-attachments/assets/dce57260-22c6-4a21-8e2e-a1f51b71fd2b" />
+<img width="2154" height="1146" alt="image" src="https://github.com/user-attachments/assets/fab4baef-e3cf-491f-a863-341bd31af5ef" />
+
+
+
 ## ✨ 核心特性
 
 ### 🔍 威胁检测引擎（基于签名）
@@ -47,6 +52,50 @@ LogSentinel 是一个全栈的网络安全日志分析平台，提供实时威�
 - **流式处理**：分批解析和处理，避免内存溢出
 - **实时进度**：显示文件处理进度和日志处理进度
 - **会话隔离**：每个浏览器会话独立的数据空间
+
+
+## 🔒 安全特性
+
+### 攻击检测规则
+
+#### SQL 注入（10+ 规则）
+- UNION SELECT 注入
+- 布尔盲注
+- 时间盲注
+- 堆叠查询
+- 报错注入
+- 宽字节注入
+- 文件操作（INTO OUTFILE）
+
+#### XSS（15+ 规则）
+- Script 标签注入
+- 事件处理器（onerror, onclick, onload 等）
+- JavaScript 协议
+- DOM XSS 特征
+- 编码绕过（URL 编码、Unicode 编码）
+
+#### RCE（10+ 规则）
+- 系统命令执行（system, exec, shell_exec）
+- 反引号命令执行
+- eval/assert 代码执行
+- 文件包含（include, require）
+- 模板注入
+- 表达式注入
+
+#### 其他攻击类型
+- 路径遍历（../, ..\\）
+- Webshell 特征
+- 扫描器指纹（Sqlmap, Nmap, Nikto, Acunetix 等）
+- SSRF、XXE、JWT 攻击等
+
+### 异常检测
+
+- **扫描器检测**：短时间内大量 404 错误
+- **高频请求**：RPM 超过阈值
+- **敏感路径访问**：访问管理后台、配置文件等
+- **暴力破解**：高频 POST + 高失败率
+- **数据泄露**：响应体大小异常
+- **罕见 IP**：从未见过的 IP 访问敏感路径
 
 ## 🛠️ 技术栈
 
@@ -146,12 +195,6 @@ LogSentinel/
 ```
 
 ## 🚀 快速开始
-
-### 前置要求
-
-- **Python 3.10+**
-- **Node.js 18+**
-- **npm** 或 **yarn**
 
 ### 1. 克隆项目
 
@@ -278,84 +321,7 @@ Dashboard 页面显示：
 - **Swagger UI**: `http://localhost:8000/docs`
 - **ReDoc**: `http://localhost:8000/redoc`
 
-### 主要 API 端点
 
-#### 文件上传
-- `POST /api/upload` - 上传日志文件（最大 1GB）
-- `GET /api/upload/{job_id}/status` - 获取分析任务状态
-
-#### 仪表盘
-- `GET /api/dashboard/stats` - 获取仪表盘统计
-
-#### 告警查询
-- `GET /api/alerts` - 查询告警列表（支持筛选、分页、排序）
-  - 查询参数：`severity`, `attack_type`, `source_ip`, `page`, `page_size`, `sort_by`, `sort_order`
-- `GET /api/alerts/{alert_id}` - 获取告警详情
-- `GET /api/alerts/filter-options` - 获取可用的筛选选项
-
-#### 日志查询
-- `GET /api/logs/explorer` - 查询日志列表（支持多条件筛选）
-- `GET /api/logs/facets` - 获取 Facets（Top IP 和 Top URL）
-- `GET /api/logs/trend` - 获取时间线趋势数据
-
-#### 管理功能
-- `DELETE /api/admin/reset-all` - 重置所有数据
-- `DELETE /api/session/{session_id}` - 清理会话数据
-
-#### 诊断工具
-- `GET /api/diagnostics/status` - 获取系统状态
-- `GET /api/diagnostics/test-db` - 测试数据库连接
-
-## 🎨 设计特点
-
-- **深色主题**：专业的网络安全风格（Zinc/Slate 调色板）
-- **高对比度**：优化的颜色配置，攻击流量清晰可见
-- **响应式设计**：支持移动端和桌面端
-- **高密度信息展示**：适合安全分析师（SOC 风格）
-- **实时更新**：自动刷新数据，实时显示分析进度
-
-## 🔒 安全特性
-
-### 攻击检测规则
-
-#### SQL 注入（10+ 规则）
-- UNION SELECT 注入
-- 布尔盲注
-- 时间盲注
-- 堆叠查询
-- 报错注入
-- 宽字节注入
-- 文件操作（INTO OUTFILE）
-
-#### XSS（15+ 规则）
-- Script 标签注入
-- 事件处理器（onerror, onclick, onload 等）
-- JavaScript 协议
-- DOM XSS 特征
-- 编码绕过（URL 编码、Unicode 编码）
-
-#### RCE（10+ 规则）
-- 系统命令执行（system, exec, shell_exec）
-- 反引号命令执行
-- eval/assert 代码执行
-- 文件包含（include, require）
-- 模板注入
-- 表达式注入
-
-#### 其他攻击类型
-- 路径遍历（../, ..\\）
-- Webshell 特征
-- 扫描器指纹（Sqlmap, Nmap, Nikto, Acunetix 等）
-- SSRF、XXE、JWT 攻击等
-
-### 异常检测
-
-- **扫描器检测**：短时间内大量 404 错误
-- **高频请求**：RPM 超过阈值
-- **敏感路径访问**：访问管理后台、配置文件等
-- **暴力破解**：高频 POST + 高失败率
-- **数据泄露**：响应体大小异常
-- **罕见 IP**：从未见过的 IP 访问敏感路径
 
 ## 🧪 开发
 
@@ -420,66 +386,7 @@ python scripts/check_db_data.py
 - `%d/%b/%Y:%H:%M:%S %z` (标准格式)
 - `%d/%b/%Y:%H:%M:%S` (无时区)
 - `%Y-%m-%d %H:%M:%S`
-- ISO 8601 格式
 
-## 🐛 故障排除
-
-### 后端问题
-
-#### 1. 端口占用错误 (WinError 10013)
-
-```bash
-# 错误信息: [WinError 10013] 以一种访问权限不允许的方式做了一个访问套接字的尝试
-
-# 解决方案 1: 检查端口占用
-netstat -ano | findstr :8000
-
-# 解决方案 2: 使用其他端口
-python run_server.py 8001
-
-# 解决方案 3: 以管理员身份运行
-# 右键点击命令提示符 -> 以管理员身份运行
-
-# 解决方案 4: 关闭占用端口的程序
-# 使用任务管理器结束占用端口的进程
-```
-
-#### 2. 数据库初始化失败
-- 确保 `data/` 目录有写入权限
-- 检查 SQLite 数据库文件权限
-- 运行数据库迁移：`python -m backend.migrate_db`
-
-#### 3. 日志解析失败
-- 检查日志文件格式是否正确
-- 确认日志格式为 Common 或 Combined
-- 查看后端日志获取详细错误信息
-
-#### 4. 依赖安装失败
-- 使用 Python 3.10+
-- 检查 pip 版本：`pip --version`
-- 升级 pip：`python -m pip install --upgrade pip`
-
-#### 5. 大文件处理问题
-- 确保有足够的内存（建议 4GB+）
-- 系统会自动使用流式处理（文件 > 50MB）
-- 查看分析进度了解处理状态
-
-### 前端问题
-
-#### 1. API 请求失败
-- 检查后端服务是否运行
-- 确认 `.env.local` 中的 API URL 正确
-- 检查浏览器控制台的错误信息
-
-#### 2. 样式不显示
-- 运行 `npm install` 重新安装依赖
-- 检查 Tailwind CSS 配置
-- 清除 `.next` 缓存：`rm -rf .next` (Linux/Mac) 或 `rmdir /s .next` (Windows)
-
-#### 3. 页面不更新
-- 检查浏览器缓存
-- 确认后端数据已更新
-- 查看浏览器控制台的网络请求
 
 ## 📊 性能特性
 
@@ -488,39 +395,6 @@ python run_server.py 8001
 - **批量数据库操作**：批量插入，提高存储效率
 - **实时进度跟踪**：显示文件处理进度和日志处理进度
 - **会话隔离**：每个浏览器会话独立的数据空间
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-### 贡献指南
-
-1. Fork 本项目
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-### 代码规范
-
-- Python: 遵循 PEP 8
-- TypeScript: 使用 ESLint 配置
-- 提交信息: 使用清晰的提交信息
-
-## 📄 许可证
-
-本项目采用 MIT 许可证。详见 [LICENSE](LICENSE) 文件。
-
-## 🙏 致谢
-
-- [FastAPI](https://fastapi.tiangolo.com/) - 现代 Python Web 框架
-- [Next.js](https://nextjs.org/) - React 框架
-- [Recharts](https://recharts.org/) - 图表库
-- [Pandas](https://pandas.pydata.org/) - 数据分析库
-
-## 📧 联系方式
-
-如有问题或建议，请通过 [GitHub Issues](https://github.com/yourusername/LogSentinel/issues) 联系。
 
 ---
 
